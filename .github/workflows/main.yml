@@ -1,4 +1,4 @@
-name: Build New200013 Music Pro v78 APK
+name: Build New200013 Music Pro v79 APK
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: new200013-music-v78-${{ github.ref }}
+  group: new200013-music-v79-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,13 +62,13 @@ jobs:
           mkdir -p out_apk
           APK_PATH=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
           test -n "$APK_PATH"
-          cp "$APK_PATH" "out_apk/New200013-Music-Pro-v78.apk"
+          cp "$APK_PATH" "out_apk/New200013-Music-Pro-v79.apk"
           ls -lh out_apk/
 
       - name: Upload APK (~150MB Target)
         uses: actions/upload-artifact@v4
         with:
-          name: New200013-Music-Pro-v78-APK
+          name: New200013-Music-Pro-v79-APK
           path: out_apk/*.apk
           compression-level: 0
           retention-days: 30
