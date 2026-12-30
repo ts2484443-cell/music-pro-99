@@ -1,98 +1,65 @@
-name: Build New200013 Music Pro v71 APK
+name: Build New200013 Music Pro v76 APK
 
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
 
-env:
-  JAVA_VERSION: '17'
-  ANDROID_HOME: /usr/local/lib/android/sdk
-  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+concurrency:
+  group: new200013-music-v76-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build AI-v5 Custom-UI 175MB+ APK (@new200013)
+  build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
-      - name: Maximize Runner Disk Space
-        run: |
-          df -h
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost || true
-          df -h
-
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
 
-      - name: Auto-Extract Latest Source ZIP
+      - name: Auto-Extract Uploaded ZIP (~23MB -> ~100MB)
         run: |
-          if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
-            ZIP_FILE=$(find . -maxdepth 2 -name "*v71*.zip" | head -n 1)
-            if [ -z "$ZIP_FILE" ]; then
-              ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | sort -V | tail -n 1)
-            fi
-            if [ -n "$ZIP_FILE" ]; then
-              echo "Extracting $ZIP_FILE..."
-              unzip -q -o "$ZIP_FILE" -d extracted_src
-              TOP_DIR=$(find extracted_src -mindepth 1 -maxdepth 2 -name "settings.gradle*" -exec dirname {} \; | head -n 1)
-              if [ -n "$TOP_DIR" ]; then
-                cp -rf "$TOP_DIR"/* .
-                cp -rf "$TOP_DIR"/.github . 2>/dev/null || true
-              fi
-            fi
+          LATEST_ZIP=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$LATEST_ZIP" ] && [ -f "$LATEST_ZIP" ]; then
+            find . -maxdepth 1 -type d -name "New200013-Music-Pro-*" -exec rm -rf {} +
+            rm -rf app build.gradle settings.gradle gradle.properties
+            unzip -o -q "$LATEST_ZIP"
           fi
-          ls -la
+          du -sh .
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: '17'
           distribution: 'temurin'
 
-      - name: Install Android Build-Tools & Platform 34
-        run: |
-          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMGR" --licenses > /dev/null || true
-          "$SDKMGR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Cache Gradle Dependencies
-        uses: actions/cache@v4
+      - name: Setup Gradle 8.5
+        uses: gradle/actions/setup-gradle@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-v71-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-v71-
-            ${{ runner.os }}-gradle-
+          gradle-version: '8.5'
 
-      - name: Ensure Gradle Wrapper Exists
+      - name: Build Debug APK (~150MB Target)
+        env:
+          GRADLE_OPTS: "-Xmx6144m -Dorg.gradle.daemon=false"
         run: |
-          if [ ! -f "./gradlew" ] || [ ! -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
-            gradle wrapper --gradle-version 8.5 --distribution-type bin
-          fi
-          chmod +x ./gradlew
+          SETTINGS_FILE=$(find . -maxdepth 3 -name "settings.gradle" | head -n 1)
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          cd "$PROJECT_DIR"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          gradle assembleDebug --no-daemon --max-workers=2 --stacktrace
 
-      - name: Assemble Debug APK (~175 MB)
+      - name: Collect APK Artifact
         run: |
-          ./gradlew assembleDebug --no-daemon --max-workers=2 --stacktrace -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8"
+          mkdir -p out_apk
+          APK_PATH=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          cp "$APK_PATH" "out_apk/New200013-Music-Pro-v76.apk"
+          ls -lh out_apk/
 
-      - name: Collect Built APKs
-        run: |
-          mkdir -p release_apks
-          find app/build/outputs/apk -name "*.apk" -exec cp -v {} release_apks/ \;
-          ls -lh release_apks/
-
-      - name: Upload APK Artifact (@new200013)
+      - name: Upload APK (~150MB Target)
         uses: actions/upload-artifact@v4
         with:
-          name: New200013-Music-Pro-v71-APK
-          path: release_apks/*.apk
+          name: New200013-Music-Pro-v76-APK
+          path: out_apk/*.apk
+          compression-level: 0
           retention-days: 30
-          compression-level: 1
