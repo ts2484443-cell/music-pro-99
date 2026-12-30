@@ -1,4 +1,4 @@
-name: Build New200013 Music Pro v76 APK
+name: Build New200013 Music Pro v78 APK
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: new200013-music-v76-${{ github.ref }}
+  group: new200013-music-v78-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,22 +44,31 @@ jobs:
           GRADLE_OPTS: "-Xmx6144m -Dorg.gradle.daemon=false"
         run: |
           SETTINGS_FILE=$(find . -maxdepth 3 -name "settings.gradle" | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle not found"
+            exit 1
+          fi
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           cd "$PROJECT_DIR"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          gradle assembleDebug --no-daemon --max-workers=2 --stacktrace
+          if [ -x "./gradlew" ]; then
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Collect APK Artifact
         run: |
           mkdir -p out_apk
           APK_PATH=$(find . -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
-          cp "$APK_PATH" "out_apk/New200013-Music-Pro-v76.apk"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" "out_apk/New200013-Music-Pro-v78.apk"
           ls -lh out_apk/
 
       - name: Upload APK (~150MB Target)
         uses: actions/upload-artifact@v4
         with:
-          name: New200013-Music-Pro-v76-APK
+          name: New200013-Music-Pro-v78-APK
           path: out_apk/*.apk
           compression-level: 0
           retention-days: 30
